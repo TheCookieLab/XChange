@@ -13,6 +13,7 @@ import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.ECPublicKey;
 import java.security.spec.ECFieldFp;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.Date;
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
@@ -28,9 +29,12 @@ import org.slf4j.LoggerFactory;
 import si.mazi.rescu.RestInvocation;
 
 /**
- * <p>Generates ECDSA-signed JWT tokens for authenticating requests to the Coinbase Advanced
+ * <p>Generates ECDSA- or Ed25519-signed JWT tokens for authenticating requests to the Coinbase Advanced
  * Trading API. This class handles key pair initialization, JWT generation, and Bearer token
  * construction for REST API requests.</p>
+ *
+ * <p>Accepts both Coinbase CDP key types: an ECDSA P-256 private key in PEM form (ES256 JWTs)
+ * and an Ed25519 secret given as base64 with no PEM header (EdDSA JWTs).</p>
  *
  * <p>Uses the BouncyCastle provider for elliptic curve cryptography operations (P-256 curve) and
  * the Java Cryptographic Extension (JCE) for key pair derivation.</p>
@@ -63,7 +67,7 @@ public class CoinbaseV3Digest extends BaseParamsDigest {
    * </ol>
    *
    * @param keyName   API key name (identifies the key in Coinbase API)
-   * @param secretKey PEM-encoded private key string (ECDSA P-256 format)
+   * @param secretKey PEM-encoded ECDSA P-256 private key, or a base64 Ed25519 CDP secret
    * @throws IOException If key parsing fails
    * @throws GeneralSecurityException If key derivation or provider initialization fails
    * @see #createInstance(String, String)
@@ -73,11 +77,15 @@ public class CoinbaseV3Digest extends BaseParamsDigest {
       throws IOException, GeneralSecurityException {
     super(secretKey, HMAC_SHA_256);
 
-    KeyPair kp = loadECKeyPair(normalizePem(secretKey));
-    ECPublicKey publicKey = (ECPublicKey) kp.getPublic();
-    ECPrivateKey privateKey = (ECPrivateKey) kp.getPrivate();
-
-    this.alg = Algorithm.ECDSA256(publicKey, privateKey);
+    byte[] ed25519Secret = decodeEd25519Secret(secretKey);
+    if (ed25519Secret != null) {
+      this.alg = CoinbaseEd25519Algorithm.fromCdpSecret(ed25519Secret);
+    } else {
+      KeyPair kp = loadECKeyPair(normalizePem(secretKey));
+      ECPublicKey publicKey = (ECPublicKey) kp.getPublic();
+      ECPrivateKey privateKey = (ECPrivateKey) kp.getPrivate();
+      this.alg = Algorithm.ECDSA256(publicKey, privateKey);
+    }
     this.keyName = keyName;
   }
 
@@ -168,6 +176,29 @@ public class CoinbaseV3Digest extends BaseParamsDigest {
       }
       throw new IllegalArgumentException("Unknown PEM object: " + obj.getClass());
     }
+  }
+
+  /**
+   * Returns the raw Ed25519 CDP secret when {@code secretKey} is one: base64 with no PEM header
+   * that decodes to a 64-byte (seed + public key) or 32-byte (seed only) value. Returns
+   * {@code null} for anything else, so PEM input keeps the ECDSA path.
+   */
+  static byte[] decodeEd25519Secret(String secretKey) {
+    String trimmed = secretKey.replace("\\n", "").replaceAll("\\s+", "");
+    if (trimmed.isEmpty() || trimmed.contains("-----")) {
+      return null;
+    }
+    byte[] decoded;
+    try {
+      decoded = Base64.getDecoder().decode(trimmed);
+    } catch (IllegalArgumentException notBase64) {
+      return null;
+    }
+    if (decoded.length == CoinbaseEd25519Algorithm.CDP_SECRET_LENGTH
+        || decoded.length == CoinbaseEd25519Algorithm.SEED_LENGTH) {
+      return decoded;
+    }
+    return null;
   }
 
   /**
