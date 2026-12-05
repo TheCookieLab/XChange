@@ -36,6 +36,15 @@ class CoinbaseDerivativesAuthenticationTest {
   }
 
   @Test
+  void ed25519KeySignsEdDsaJwt() throws GeneralSecurityException {
+    CoinbaseDerivativesJwtGenerator generator =
+        new CoinbaseDerivativesJwtGenerator(
+            "organizations/test/apiKeys/key", TestKeys.newEd25519Secret());
+
+    assertEquals("EdDSA", JWT.decode(generator.generate()).getAlgorithm());
+  }
+
+  @Test
   void concurrentCallersShareOneTokenRefresh() throws Exception {
     AtomicInteger authentications = new AtomicInteger();
     CoinbaseDerivativesAccessTokenProvider provider =
