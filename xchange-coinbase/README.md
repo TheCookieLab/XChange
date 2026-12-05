@@ -6,9 +6,11 @@ surface is deprecated and scheduled for removal in the next major release; migra
 with [docs/coinbase-v2-to-v3-migration.md](../docs/coinbase-v2-to-v3-migration.md).
 
 Authentication uses a typed `CoinbaseV3Authentication` component shared by REST and
-WebSocket transports: the API key name is the exchange API key and the EC private key
-PEM is the secret key. Invalid or missing key material degrades to public-only usage
-with a sanitized warning, never a crash.
+WebSocket transports: the API key name is the exchange API key and the key secret is
+the secret key. Both kinds of Coinbase Developer Platform key work: an ECDSA key's
+P-256 private key PEM (signed `ES256`; escaped `\n` line breaks are accepted) and an
+Ed25519 key's base64 secret, the CDP default (signed `EdDSA`). Invalid or missing key
+material degrades to public-only usage with a sanitized warning, never a crash.
 
 ## US CDE public funding observations
 

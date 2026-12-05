@@ -7,8 +7,8 @@ Deribit, but authentication, account ownership, error handling, and compatibilit
 belong to Coinbase.
 
 The default HTTP endpoint is `https://drb.coinbase.com/api/v2`. Supply a Coinbase
-CDP key name as the exchange specification API key and its EC private key PEM as
-the secret key. Remote metadata loads the provider instrument catalog; it does
+CDP key name as the exchange specification API key and its key secret (an ECDSA
+key's EC private key PEM or an Ed25519 key's base64 secret) as the secret key. Remote metadata loads the provider instrument catalog; it does
 not infer an authoritative catalog from instrument names.
 
 ## Order placement
