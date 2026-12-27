@@ -33,7 +33,7 @@ public class CoinbaseMarginWindowMeasure {
    * @param marginLevel exchange margin level
    * @param initialMargin initial margin requirement
    * @param maintenanceMargin maintenance margin requirement
-   * @param liquidationBuffer current liquidation buffer
+   * @param liquidationBuffer current liquidation buffer, or {@code null} or blank when not supplied
    * @param totalHold aggregate order hold
    * @param futuresBuyingPower available futures buying power
    */
@@ -50,7 +50,10 @@ public class CoinbaseMarginWindowMeasure {
     this.marginLevel = marginLevel;
     this.initialMargin = initialMargin;
     this.maintenanceMargin = maintenanceMargin;
-    this.liquidationBuffer = liquidationBuffer == null ? null : new BigDecimal(liquidationBuffer);
+    this.liquidationBuffer =
+        liquidationBuffer == null || liquidationBuffer.isBlank()
+            ? null
+            : new BigDecimal(liquidationBuffer);
     this.liquidationBufferPercentage = null;
     this.totalHold = totalHold;
     this.futuresBuyingPower = futuresBuyingPower;
@@ -66,7 +69,7 @@ public class CoinbaseMarginWindowMeasure {
    * @param marginLevel exchange margin level
    * @param initialMargin initial margin requirement
    * @param maintenanceMargin maintenance margin requirement
-   * @param liquidationBuffer current liquidation buffer
+   * @param liquidationBuffer current liquidation buffer, or {@code null} or blank when not supplied
    * @param totalHold aggregate order hold
    * @param futuresBuyingPower available futures buying power
    * @return current-schema margin-window measure
